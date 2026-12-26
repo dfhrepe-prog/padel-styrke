@@ -61,6 +61,9 @@ input[type=date]{min-height:44px;border:2px solid var(--line);border-radius:12px
 .chips button{font-size:16px;padding:6px 14px}.chips [aria-pressed=true]{background:var(--court);color:#fff}
 .chart{margin:0 0 26px;position:relative}.chart figcaption{font-weight:800}.chart svg{display:block;width:100%;height:170px;touch-action:pan-y}
 .chart text{fill:var(--soft);font-size:14px}.chart .last{fill:var(--ink);font-weight:800;font-size:16px}
+.prog{display:grid;margin:0 0 30px}.prog button{display:grid;grid-template-columns:minmax(0,1fr) 84px 92px;gap:12px;align-items:center;background:none;border-radius:0;border-top:2px solid var(--line);padding:12px 0;text-align:left}
+.prog b,.prog small{display:block}.prog small{font-weight:400;font-size:15px;color:var(--soft)}.prog svg{width:84px;height:36px;display:block;overflow:visible}.prog .up{text-align:right}.prog .num{font-size:30px}
+.sum{font-size:19px;margin-bottom:20px}
 .tip{min-height:24px;font-size:15px;color:var(--soft)}
 .log{list-style:none;margin:10px 0 34px;padding:0}.log li{padding:12px 0;border-top:2px solid var(--line)}
 .log .row{flex-wrap:nowrap}.log .row .row{flex:none;gap:8px}.log button{padding:8px 12px}.log b{display:block}.log span{display:block;font-size:16px;color:var(--soft)}
@@ -122,14 +125,14 @@ form{display:grid;gap:14px}form label{font-weight:600}form input{display:block;w
  <p style="margin:10px 0 18px">Tryk på en øvelse, og sæt flueben, når et sæt er færdigt. Vælg en vægt, du kan styre pænt hele vejen.</p>
  <div id="list"></div><button class="go" id="save">Gem træning</button></div></section>
 <section id="historik" hidden><div>
- <h1>Historik</h1><div class="chips" id="chips"></div><div id="charts"></div>
+ <h1>Din fremgang</h1><div class="chips" id="chips"></div><div id="charts"></div>
  <h2>Alle træninger</h2><ul class="log" id="log"></ul></div></section>
 <section id="rangliste" hidden><div><h1>Rangliste</h1><div class="chips" id="rchips"></div><p id="rnote" class="soft"></p><ol class="rank" id="rank"></ol></div></section>
 </main>
 <nav aria-label="Menu" hidden>
 <button data-t="hjem"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M4 13 14 4l10 9v11H4z"/></svg>Hjem</button>
 <button data-t="tren"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 14h10M8 7v14M20 7v14M4 10v8M24 10v8"/></svg>Træn</button>
-<button data-t="historik"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 7-8 5 4 8-10"/></svg>Historik</button>
+<button data-t="historik"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 7-8 5 4 8-10"/></svg>Fremgang</button>
 <button data-t="rangliste"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M4 24V14h6v10M10 24V5h8v19M18 24v-7h6v7zM4 24h20"/></svg>Rangliste</button></nav>
 <div id="toast" role="status" hidden><span></span><button></button></div>
 <dialog id="ask" aria-labelledby="at"><h2 id="at"></h2><p id="ap"></p><input id="apass" type="password" autocomplete="current-password" aria-label="Adgangskode" placeholder="Adgangskode" style="width:100%;min-height:50px;border:0;border-radius:12px;background:#fff;color:#0d1b3e;padding:8px 12px;margin-bottom:14px"><button class="go" id="ay"></button><button id="an" style="background:none;color:#fff;margin-top:12px">Fortryd</button></dialog>
@@ -211,7 +214,7 @@ function home(){account();const t=today(),cur=mon(t),last=add(cur,-7),st=streaks
 $('pause').onclick=()=>{const w=mon(today());put('pauses',w,S.pauses[w]?null:{on:true})};
 $('pauseLast').onclick=()=>{const w=add(mon(today()),-7);put('pauses',w,S.pauses[w]?null:{on:true})};
 // ---- træning ----
-let D,tab='hjem',pick='bench';
+let D,tab='hjem',pick='all';
 const lastOf=(id,before)=>{const d=Object.keys(S.workouts).filter(k=>k<before&&S.workouts[k].ex[id]?.length).sort().pop();return d&&{d,s:S.workouts[d].ex[id]}};
 function draft(date){const w=S.workouts[date],ex={};for(const e of EX){const l=lastOf(e.id,date);
  ex[e.id]=w?.ex[e.id]?.length?w.ex[e.id].map(s=>({...s,ok:true})):l?l.s.map(s=>({...s,ok:false})):[0,1,2].map(()=>({kg:e.k==='kg'?'':0,r:e.k==='s'?30:10,ok:false}))}
@@ -266,13 +269,23 @@ function chart(cap,pts,unit){return{html:`<figure class="chart"><figcaption>${ca
  const c=sv.querySelector('.c'),tip=f.querySelector('.tip');sv.onpointermove=sv.onpointerdown=e=>{const x=e.clientX-sv.getBoundingClientRect().left;let b=0;pts.forEach((p,i)=>{if(Math.abs(X(i)-x)<Math.abs(X(b)-x))b=i});c.setAttribute('cx',X(b));c.setAttribute('cy',Y(pts[b].v));c.setAttribute('visibility','visible');tip.textContent=`${nice(pts[b].d)}: ${nf(pts[b].v)} ${unit}`};
  sv.onpointerleave=()=>{c.setAttribute('visibility','hidden');tip.textContent=''}}}}
 let CH=[];const paint=()=>CH.forEach((c,i)=>{const f=$('charts').querySelectorAll('figure')[i];if(f)c.paint(f)});
+// Ét tal pr. træning: tungeste vægt, mavebøjninger i alt eller længste planke
+const UNIT={kg:'kg',r:'stk.',s:'sek.'},CAP={kg:'Tungeste vægt',r:'Mavebøjninger pr. træning',s:'Længste planke'};
+const score=(e,s)=>e.k==='kg'?Math.max(...s.map(x=>x.kg)):e.k==='r'?s.reduce((a,x)=>a+x.r,0):Math.max(...s.map(x=>x.r));
+const series=e=>Object.keys(S.workouts).sort().filter(d=>S.workouts[d].ex[e.id]?.length).map(d=>({d,s:S.workouts[d].ex[e.id],v:score(e,S.workouts[d].ex[e.id])}));
+const diff=(a,b)=>{const n=Math.round((b-a)*100)/100;return(n>0?'+':n<0?'−':'±')+nf(Math.abs(n))};
+function spark(h){const m=Math.max(...h.map(p=>p.v))||1,lo=Math.min(...h.map(p=>p.v)),y=v=>m===lo?18:31-(v-lo)/(m-lo)*26,x=i=>4+i*76/(h.length-1),n=h.length-1;
+ return`<svg viewBox="0 0 84 36" aria-hidden="true">${n?`<path d="M${h.map((p,i)=>x(i)+' '+y(p.v)).join('L')}" fill="none" stroke="var(--link)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}<circle cx="${n?x(n):42}" cy="${n?y(h[n].v):18}" r="4.5" fill="var(--link)"/></svg>`}
+function overview(){return`<p class="sum">${Object.keys(S.workouts).length?'Sådan har du flyttet dig siden første gang. Tryk på en øvelse for at se grafen.':'Når du har gemt din første træning, kan du følge din fremgang her.'}</p><div class="prog">${EX.map(e=>{const h=series(e),a=h[0],b=h[h.length-1],u=UNIT[e.k];
+ return`<button data-e="${e.id}"><span><b>${e.n}</b><small>${!b?'Ikke prøvet endnu':h.length<2?'Første gang: '+nf(b.v)+' '+u:`Fra ${nf(a.v)} til ${nf(b.v)} ${u}`}</small></span><span>${b?spark(h):''}</span><span class="up">${h.length>1?`<span class="num">${diff(a.v,b.v)}</span> ${u}`:''}</span></button>`}).join('')}</div>`}
+$('charts').addEventListener('click',ev=>{const b=ev.target.closest('.prog button');if(b){pick=b.dataset.e;history();saveD();$('chips').querySelector(`[data-e=${pick}]`).focus()}});
 function history(){const e=byId[pick],days=Object.keys(S.workouts).sort();
- $('chips').innerHTML=EX.map(x=>`<button data-e="${x.id}" aria-pressed="${x.id===pick}">${x.n}</button>`).join('');
- const h=days.filter(d=>S.workouts[d].ex[pick]?.length).map(d=>({d,s:S.workouts[d].ex[pick]}));CH=[];
- if(!h.length)$('charts').innerHTML=`<p style="margin-bottom:34px">Du har ikke lavet ${e.n.toLowerCase()} endnu. Når du har, kan du følge ${e.k==='kg'?'både vægt og gentagelser':e.k==='s'?'dine sekunder':'dine gentagelser'} her.</p>`;
- else{if(e.k==='kg')CH.push(chart('Tungeste vægt',h.map(x=>({d:x.d,v:Math.max(...x.s.map(y=>y.kg))})),'kg'));
-  CH.push(e.k==='s'?chart('Længste planke',h.map(x=>({d:x.d,v:Math.max(...x.s.map(y=>y.r))})),'sek.'):chart('Gentagelser i alt',h.map(x=>({d:x.d,v:x.s.reduce((a,y)=>a+y.r,0)})),'stk.'));
-  $('charts').innerHTML=CH.map(c=>c.html).join('')+`<h3>${e.n}, sæt for sæt</h3><ul class="log">${h.slice().reverse().map(x=>`<li><b>${nice(x.d)}</b><span>${txt(e,x.s)}</span></li>`).join('')}</ul>`;paint()}
+ $('chips').innerHTML=[{id:'all',n:'Overblik'},...EX].map(x=>`<button data-e="${x.id}" aria-pressed="${x.id===pick}">${x.n}</button>`).join('');
+ const h=e?series(e):[];CH=[];
+ if(!e)$('charts').innerHTML=overview();
+ else if(!h.length)$('charts').innerHTML=`<p style="margin-bottom:34px">Du har ikke lavet ${e.n.toLowerCase()} endnu. Når du har, kan du følge ${e.k==='kg'?'din vægt':e.k==='s'?'dine sekunder':'dine gentagelser'} her.</p>`;
+ else{const a=h[0],b=h[h.length-1],u=UNIT[e.k],top=h.reduce((m,x)=>x.v>m.v?x:m);CH.push(chart(CAP[e.k],h,u));
+  $('charts').innerHTML=`<p class="sum">${h.length<2?`Første gang: ${nf(b.v)} ${u.replace('.','')}. Næste gang kan du se din fremgang.`:`<b>${diff(a.v,b.v)} ${u}</b> siden ${nice(a.d,{day:'numeric',month:'long'})}. Din rekord er ${nf(top.v)} ${u}`}</p>`+CH[0].html+`<h3>${e.n}, sæt for sæt</h3><ul class="log">${h.slice().reverse().map(x=>`<li><b>${nice(x.d)}</b><span>${txt(e,x.s)}</span></li>`).join('')}</ul>`;paint()}
  $('log').innerHTML=days.length?days.slice().reverse().map(d=>`<li><div class="row"><div><b>${nice(d)}</b><span>${EX.filter(x=>S.workouts[d].ex[x.id]?.length).map(x=>x.n).join(', ')}</span></div><div class="row"><button data-ed="${d}" aria-label="Ret ${nice(d)}">Ret</button><button data-del="${d}" aria-label="Slet ${nice(d)}">Slet</button></div></div></li>`).join(''):'<li>Ingen træninger endnu. Den første står her, så snart du har gemt den.</li>'}
 $('log').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.ed){D=draft(b.dataset.ed);saveD();go('tren')}
  else{const d=b.dataset.del,w=S.workouts[d];put('workouts',d,null);if(!D.t)D=draft(D.date);toast('Træningen er slettet.','Fortryd',()=>put('workouts',d,w))}};
