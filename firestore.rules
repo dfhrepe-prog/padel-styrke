@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function self(uid) { return request.auth != null && request.auth.uid == uid; }
+    function member() {
+      return request.auth != null && exists(/databases/$(db)/documents/members/$(request.auth.uid));
+    }
+    function owner() {
+      return request.auth != null
+        && get(/databases/$(db)/documents/group/main).data.owner == request.auth.uid;
+    }
+    function goodCode(d) {
+      return d.keys().hasOnly(['code']) && d.code is string && d.code.matches('^[A-Z0-9]{8}$');
+    }
+    function count(n) { return n is int && n >= 0 && n < 10000; }
+    function rec(r, id) {
+      return !(id in r) || (r[id].keys().hasOnly(['v', 'd']) && r[id].v is number
+        && r[id].v > 0 && r[id].v < 1000 && r[id].d is string && r[id].d.size() == 10);
+    }
+    function goodMember(d) {
+      return d.keys().hasOnly(['name', 'streak', 'best', 'last', 'total', 'rec'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 20
+        && count(d.streak) && count(d.best) && count(d.total)
+        && d.last is string && d.last.size() <= 10
+        && d.rec is map && d.rec.keys().hasOnly(['bench', 'conc', 'curl', 'kick', 'front', 'crunch', 'plank'])
+        && rec(d.rec, 'bench') && rec(d.rec, 'conc') && rec(d.rec, 'curl') && rec(d.rec, 'kick')
+        && rec(d.rec, 'front') && rec(d.rec, 'crunch') && rec(d.rec, 'plank');
+    }
+
+    // Holdet. Den første bruger opretter det og bliver ejer.
+    match /group/main {
+      allow get: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['owner'])
+        && request.resource.data.owner == request.auth.uid;
+    }
+    // Invitationskoden kan kun ejeren se.
+    match /secret/invite {
+      allow get: if owner();
+      allow create: if request.auth != null && goodCode(request.resource.data)
+        && getAfter(/databases/$(db)/documents/group/main).data.owner == request.auth.uid;
+      allow update: if owner() && goodCode(request.resource.data);
+    }
+    match /joins/{uid} {
+      allow create, update: if self(uid) && goodCode(request.resource.data)
+        && request.resource.data.code == getAfter(/databases/$(db)/documents/secret/invite).data.code;
+      allow delete: if self(uid) || owner();
+    }
+    // Ranglisten: kun holdet kan se den, og man kan kun ændre sig selv.
+    match /members/{uid} {
+      allow get: if self(uid) || member();
+      allow list: if member();
+      allow create: if self(uid) && goodMember(request.resource.data)
+        && existsAfter(/databases/$(db)/documents/joins/$(uid));
+      allow update: if self(uid) && goodMember(request.resource.data);
+      allow delete: if self(uid) || owner();
+    }
+    // Træningerne kan kun personen selv se.
+    match /users/{uid}/{kind}/{day} {
+      allow read, delete: if self(uid) && member();
+      allow create, update: if self(uid) && member()
+        && kind in ['workouts', 'pauses'] && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (kind == 'pauses' || request.resource.data.ex is map);
+    }
+  }
+}
