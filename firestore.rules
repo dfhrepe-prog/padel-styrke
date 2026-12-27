@@ -18,9 +18,10 @@ service cloud.firestore {
         && r[id].v > 0 && r[id].v < 1000 && r[id].d is string && r[id].d.size() == 10);
     }
     function goodMember(d) {
-      return d.keys().hasOnly(['name', 'streak', 'best', 'last', 'total', 'rec'])
+      return d.keys().hasOnly(['name', 'streak', 'best', 'last', 'total', 'tr', 'trBest', 'trLast', 'rec'])
         && d.name is string && d.name.size() > 0 && d.name.size() <= 20
         && count(d.streak) && count(d.best) && count(d.total)
+        && count(d.tr) && count(d.trBest) && d.trLast is string && d.trLast.size() <= 10
         && d.last is string && d.last.size() <= 10
         && d.rec is map && d.rec.keys().hasOnly(['bench', 'conc', 'curl', 'kick', 'front', 'crunch', 'plank'])
         && rec(d.rec, 'bench') && rec(d.rec, 'conc') && rec(d.rec, 'curl') && rec(d.rec, 'kick')
